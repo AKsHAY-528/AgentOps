@@ -42,6 +42,7 @@ reports/*.csv
 
 # Logs
 *.log
+reports/*.json
 
 # Operating system files
 .DS_Store
