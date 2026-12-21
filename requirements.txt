@@ -1,0 +1,23 @@
+# Data Processing
+numpy
+pandas
+
+# Machine Learning
+scikit-learn
+joblib
+
+# Data Visualization
+matplotlib
+seaborn
+
+# Database
+sqlalchemy
+
+# Synthetic Data Generation
+faker
+
+# Jupyter Notebook
+ipykernel
+
+# Environment Configuration
+python-dotenv
