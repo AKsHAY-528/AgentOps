@@ -1,0 +1,14 @@
+{
+    "Logistic Regression": {
+        "Default": 0.5,
+        "Best F1": 0.24,
+        "Best F2": 0.14,
+        "Recall >= 70%": 0.24
+    },
+    "Gradient Boosting": {
+        "Default": 0.5,
+        "Best F1": 0.24,
+        "Best F2": 0.17,
+        "Recall >= 70%": 0.24
+    }
+}
