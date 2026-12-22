@@ -31,6 +31,14 @@ REPORT_TOOL_DESCRIPTIONS = {
     )
 }
 
+EMAIL_TOOL_DESCRIPTIONS = {
+    "preview_report_email": (
+        "Prepare a local dry-run email with the full current AgentOps report attached. "
+        "Use only for an explicit request to draft or preview a report email. "
+        "The terminal asks for one recipient and approval. No email is sent."
+    )
+}
+
 CITY = {"type": "string", "description": "Customer city, for example Bengaluru."}
 
 TOOL_PARAMETERS = {
@@ -61,6 +69,7 @@ def get_tool_schemas():
         **DATABASE_TOOL_DESCRIPTIONS,
         **PREDICTION_TOOL_DESCRIPTIONS,
         **REPORT_TOOL_DESCRIPTIONS,
+        **EMAIL_TOOL_DESCRIPTIONS,
     }
     return [
         {
@@ -79,6 +88,7 @@ def main():
     print("Database tools:", len(DATABASE_TOOL_DESCRIPTIONS))
     print("Prediction tools:", len(PREDICTION_TOOL_DESCRIPTIONS))
     print("Report tools:", len(REPORT_TOOL_DESCRIPTIONS))
+    print("Email tools:", len(EMAIL_TOOL_DESCRIPTIONS))
     print("Total tools:", len(schemas))
     for number, schema in enumerate(schemas, 1):
         print(f"{number}. {schema['name']}")

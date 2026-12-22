@@ -6,12 +6,14 @@ import json
 from agents.llm import create_client
 from app.config import GEMINI_MODEL
 from tools.database_tool import DATABASE_TOOLS
+from tools.email_tool import preview_report_email, review_report
 from tools.pdf_tool import generate_pdf_report
 from tools.prediction_tool import PREDICTION_TOOLS
 from tools.tools_schema import get_tool_schemas
 
 REPORT_TOOLS = {"generate_pdf_report": generate_pdf_report}
-AVAILABLE_TOOLS = {**DATABASE_TOOLS, **PREDICTION_TOOLS, **REPORT_TOOLS}
+EMAIL_TOOLS = {"preview_report_email": preview_report_email}
+AVAILABLE_TOOLS = {**DATABASE_TOOLS, **PREDICTION_TOOLS, **REPORT_TOOLS, **EMAIL_TOOLS}
 MAX_TOOL_ROUNDS = 5
 
 SYSTEM_INSTRUCTIONS = """
@@ -40,6 +42,13 @@ Explain that limitation and offer the full report instead of generating it.
 Never claim to send email, upload a document or provide a download URL.
 Confirm generation only after status success. The terminal displays the
 verified file details separately. Do not invent or repeat file paths.
+
+For explicit requests to draft or preview a full report email, call
+preview_report_email once with no arguments. It includes PDF generation.
+The terminal handles the recipient and approval. Never request credentials.
+Do not call it for informational questions, filtered reports or instructions
+to skip approval. If asked to actually send, explain this agent only previews.
+Dry-run approval and cancellation both mean no email was sent.
 """
 
 
@@ -101,6 +110,7 @@ def run_agent(user_question):
 
     # Per-question cache prevents duplicate PDFs, including across tool rounds.
     report_result = None
+    email_result = None
     client = create_client()
     options = {
         "model": GEMINI_MODEL,
@@ -119,9 +129,9 @@ def run_agent(user_question):
             results = []
             for call in calls:
                 args = call.arguments if call.arguments is not None else {}
-                if call.name == "generate_pdf_report" and args == {}:
+                if call.name in ("generate_pdf_report", "preview_report_email") and args == {}:
                     if report_result is None:
-                        report_result = execute_tool(call.name, args)
+                        report_result = execute_tool("generate_pdf_report", args)
                         if report_result.get("status") == "success":
                             # Show the real path locally even if the next API call fails.
                             print("\n[PDF SAVED]")
@@ -131,6 +141,18 @@ def run_agent(user_question):
                         print("[REUSING REPORT RESULT]")
                     # The local filesystem path is unnecessary for Gemini.
                     result = {k: v for k, v in report_result.items() if k != "report_path"}
+                    if call.name == "preview_report_email":
+                        if email_result is None:
+                            print("[TOOL SELECTED] preview_report_email")
+                            if report_result.get("status") != "success":
+                                email_result = {"error": "PDF unavailable. No email sent."}
+                            else:
+                                try:
+                                    email_result = review_report(report_result)
+                                except (ValueError, OSError, EOFError):
+                                    email_result = {"error": "Preview failed. Check recipient and PDF."}
+                            print("[EMAIL]", email_result)
+                        result = email_result
                 else:
                     result = execute_tool(call.name, args)
                 results.append(format_tool_result(call, result))
@@ -150,6 +172,7 @@ def main():
     print("Database tools:", len(DATABASE_TOOLS))
     print("Prediction tools:", len(PREDICTION_TOOLS))
     print("Report tools:", len(REPORT_TOOLS))
+    print("Email tools:", len(EMAIL_TOOLS), "(dry run only)")
     print("Type 'exit' or 'quit' to stop.")
     while True:
         try:
