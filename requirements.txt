@@ -21,3 +21,6 @@ ipykernel
 
 # Environment Configuration
 python-dotenv
+
+# Generative AI
+google-genai
