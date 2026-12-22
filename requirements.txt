@@ -24,3 +24,6 @@ python-dotenv
 
 # Generative AI
 google-genai
+
+#PDF Generation
+reportlab

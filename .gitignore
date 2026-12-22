@@ -47,3 +47,8 @@ reports/*.json
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Automatically generated reports
+reports/charts/
+reports/pdf/
+reports/report_data.json
