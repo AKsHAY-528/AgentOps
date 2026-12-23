@@ -1,4 +1,7 @@
+import time
+
 from google import genai
+from google.genai import types
 
 from app.config import (
     GEMINI_API_KEY,
@@ -7,22 +10,45 @@ from app.config import (
 )
 
 
-# Create Gemini client
+# ============================================================
+# 1. CLIENT CONFIGURATION
+# ============================================================
+
+REQUEST_TIMEOUT_MS = 15000
+MAX_ATTEMPTS = 1
+
+
+# ============================================================
+# 2. CREATE GEMINI CLIENT
+# ============================================================
 
 def create_client():
 
     validate_gemini_config()
 
     client = genai.Client(
-        api_key=GEMINI_API_KEY
+        api_key=GEMINI_API_KEY,
+
+        http_options=types.HttpOptions(
+            timeout=REQUEST_TIMEOUT_MS,
+
+            retry_options=types.HttpRetryOptions(
+                attempts=MAX_ATTEMPTS
+            )
+        )
     )
 
     return client
 
 
-# Generate LLM response
+# ============================================================
+# 3. GENERATE LLM RESPONSE
+# ============================================================
 
 def generate_response(prompt):
+
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("Prompt cannot be empty.")
 
     client = create_client()
 
@@ -46,15 +72,55 @@ def generate_response(prompt):
         client.close()
 
 
-# Test LLM connection
+# ============================================================
+# 4. ERROR DIAGNOSTICS
+# ============================================================
+
+def display_error(error):
+
+    status_code = (
+        getattr(error, "status_code", None)
+        or getattr(error, "code", None)
+        or "Unavailable"
+    )
+
+    message = str(error)
+
+    if GEMINI_API_KEY:
+
+        message = message.replace(
+            GEMINI_API_KEY,
+            "[REDACTED]"
+        )
+
+    print("\nGemini integration failed.")
+
+    print("Error Type:", type(error).__name__)
+
+    print("Status Code:", status_code)
+
+    print("Error Message:", message[:1000])
+
+
+# ============================================================
+# 5. TEST GEMINI CONNECTION
+# ============================================================
 
 def main():
 
     print("=" * 60)
-
     print("AGENTOPS - GEMINI LLM INTEGRATION")
-
     print("=" * 60)
+
+    print("\nModel:", GEMINI_MODEL)
+
+    print(
+        "Request Timeout:",
+        REQUEST_TIMEOUT_MS / 1000,
+        "seconds"
+    )
+
+    print("Maximum Attempts:", MAX_ATTEMPTS)
 
     prompt = """
     You are an AI business operations assistant
@@ -82,7 +148,11 @@ def main():
     Keep the response under 120 words.
     """
 
+    start_time = time.perf_counter()
+
     try:
+
+        print("\nSending request to Gemini...", flush=True)
 
         result = generate_response(prompt)
 
@@ -94,15 +164,20 @@ def main():
 
     except Exception as error:
 
-        print("\nGemini integration failed.")
+        display_error(error)
 
-        print("Error Type:", type(error).__name__)
+    finally:
+
+        elapsed_time = time.perf_counter() - start_time
 
         print(
-            "Status Code:",
-            getattr(error, "code", "Unavailable")
+            f"\nExecution Time: {elapsed_time:.2f} seconds"
         )
 
+
+# ============================================================
+# 6. PROGRAM ENTRY POINT
+# ============================================================
 
 if __name__ == "__main__":
 

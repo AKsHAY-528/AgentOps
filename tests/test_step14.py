@@ -9,15 +9,11 @@ from unittest.mock import Mock
 from agents.graph import build_graph
 
 
-# ============================================================
-# 1. LANGGRAPH TEST CLASS
-# ============================================================
-
 class RoutingTests(unittest.TestCase):
 
-    # --------------------------------------------------------
-    # Prepare mock data before every test
-    # --------------------------------------------------------
+    # ========================================================
+    # TEST SETUP
+    # ========================================================
 
     def setUp(self):
 
@@ -46,18 +42,27 @@ class RoutingTests(unittest.TestCase):
             return_value="Courier_D"
         )
 
-        self.app = build_graph(
+        # Prevent real Gemini API calls
 
-            self.history,
+        self.classifier = Mock(
 
-            self.risk,
-
-            self.agent
+            return_value='{"intent": "historical"}'
         )
 
-    # --------------------------------------------------------
-    # TEST 1 - Parallel SQL and ML execution
-    # --------------------------------------------------------
+        self.app = build_graph(
+
+            history=self.history,
+
+            risk=self.risk,
+
+            agent=self.agent,
+
+            classifier=self.classifier
+        )
+
+    # ========================================================
+    # TEST 1 - PARALLEL EXECUTION
+    # ========================================================
 
     def test_comparison(self):
 
@@ -88,9 +93,11 @@ class RoutingTests(unittest.TestCase):
 
         self.agent.assert_not_called()
 
-    # --------------------------------------------------------
-    # TEST 2 - Normal Gemini question
-    # --------------------------------------------------------
+        self.classifier.assert_not_called()
+
+    # ========================================================
+    # TEST 2 - NORMAL QUESTION
+    # ========================================================
 
     def test_question(self):
 
@@ -113,13 +120,18 @@ class RoutingTests(unittest.TestCase):
             "Which courier?"
         )
 
+        self.classifier.assert_called_once_with(
+
+            "Which courier?"
+        )
+
         self.history.assert_not_called()
 
         self.risk.assert_not_called()
 
-    # --------------------------------------------------------
-    # TEST 3 - Empty input handling
-    # --------------------------------------------------------
+    # ========================================================
+    # TEST 3 - EMPTY INPUT
+    # ========================================================
 
     def test_blank(self):
 
@@ -139,9 +151,11 @@ class RoutingTests(unittest.TestCase):
 
         self.agent.assert_not_called()
 
-    # --------------------------------------------------------
-    # TEST 4 - Division by zero handling
-    # --------------------------------------------------------
+        self.classifier.assert_not_called()
+
+    # ========================================================
+    # TEST 4 - ZERO PENDING ORDERS
+    # ========================================================
 
     def test_no_pending_orders(self):
 
@@ -166,10 +180,6 @@ class RoutingTests(unittest.TestCase):
             result["answer"]
         )
 
-
-# ============================================================
-# 2. PROGRAM ENTRY POINT
-# ============================================================
 
 if __name__ == "__main__":
 
