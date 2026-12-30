@@ -1,880 +1,308 @@
-<div align="center">
+# AgentOps | Delivery risk and operations analytics
 
-# AgentOps
+[![Launch the live demo](https://img.shields.io/badge/Launch_live_demo-Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://ai-agentops-akshay.streamlit.app/)
+[![AgentOps CI](https://github.com/AKsHAY-528/AgentOps/actions/workflows/ci.yml/badge.svg)](https://github.com/AKsHAY-528/AgentOps/actions/workflows/ci.yml)
 
-### AI-Powered Business Operations & Delivery Intelligence Platform
+**Which deliveries should an operations team review first?** AgentOps estimates the risk of delay for pending orders, helps teams investigate past delivery patterns, and turns findings into a PDF report or an email draft for human review.
 
-Machine Learning · Agentic AI · Predictive Analytics · Workflow Automation
+I built this project with **10,000 synthetic e-commerce orders**. On a held-out test set, lowering the alert threshold caught **177 additional delays** and generated **376 additional false alerts**. That trade-off is central to the design. The dashboard lets a team narrow the review queue by risk and city.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://ai-agentops-akshay.streamlit.app)
-[![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github)](https://github.com/AKsHAY-528/AgentOps)
-[![CI](https://github.com/AKsHAY-528/AgentOps/actions/workflows/ci.yml/badge.svg)](https://github.com/AKsHAY-528/AgentOps/actions)
+[Try the demo](#try-the-demo) · [Model results](#model-results) · [Architecture](#architecture) · [Run locally](#run-locally) · [Screenshots](#screenshots) · [Testing](#testing)
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
-![ScikitLearn](https://img.shields.io/badge/Scikit--Learn-F7931E?logo=scikitlearn&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
-![Gemini](https://img.shields.io/badge/Google%20Gemini-4285F4?logo=googlegemini&logoColor=white)
-![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C)
-![Tests](https://img.shields.io/badge/Automated%20Tests-84-success)
+[![AgentOps home page with an animated delivery route and links to the dashboard and predictions](docs/screenshots/homepage.png)](https://ai-agentops-akshay.streamlit.app/)
 
----
+## Try the demo
 
-[Live Application](https://ai-agentops-akshay.streamlit.app) ·
-[Architecture](#system-architecture) ·
-[ML Results](#machine-learning-results) ·
-[Installation](#installation) ·
-[Application Gallery](#application-gallery)
+[Open AgentOps in your browser](https://ai-agentops-akshay.streamlit.app/). No sign-in or API key is needed.
 
-</div>
+1. **Start with a decision.** Open **Overview** and select **High risk**. The demo filters 1,000 pending orders down to 32 that merit an early review.
+2. **Inspect one shipment.** In **ML Predictions**, choose **Individual Prediction** and select `ORD09597`. Look at its distance, weather, risk score and recommended action.
+3. **Investigate a pattern.** Open **Business Analytics** and compare delivery partners. Courier_D recorded 790 delays across 2,212 deliveries, a rate of 35.71%.
+4. **Ask a follow-up question.** In **AI Assistant**, try “Find the worst city and show its top 5 risky orders.” The demo identifies the city with the highest historical delay rate and ranks its pending orders.
+5. **Share the findings.** Generate a PDF in **Reports**, then approve or reject a draft in **Email Automation**. The public demo never sends email.
 
----
+The **Dataset** page explains the data source. The **Model Performance** view shows the test metrics and confusion matrix. On Home, the animated route illustrates the risk check between dispatch and delivery and respects reduced-motion preferences.
 
-## Overview
+## What runs where
 
-AgentOps is an end-to-end AI business operations platform that
-combines predictive machine learning, SQL analytics, intelligent
-agents and automated reporting.
+The public demo performs real inference with the saved classifier. The full application adds a separate API, conversational workflows and an approval process.
 
-The application analyzes historical e-commerce delivery performance,
-predicts potential delays for pending orders and helps operations
-teams prioritize shipments requiring attention.
+| Capability | Public Streamlit demo | Full local application |
+|---|---|---|
+| Data | Synthetic CSV bundled with the demo | SQLite accessed through SQLAlchemy |
+| Predictions | Scikit-learn pipeline inside Streamlit | Prediction tools served through FastAPI |
+| Assistant | Rule-based questions and answers | Gemini tool calling, LangGraph routing and session memory |
+| Reporting | Three-page downloadable PDF | Five-page report with six generated charts |
+| Email | Draft preview and simulated approval | API dry run and a separate human-approved CLI delivery flow |
+| Runtime | Streamlit Community Cloud | FastAPI and Streamlit services managed by Docker Compose |
 
-The project covers the complete development lifecycle, including
-data generation, exploratory analysis, model experimentation,
-agent orchestration, API development, automated testing,
-containerization and cloud deployment.
+The full project includes **13 tools**, **24 API endpoints** and **84 automated tests** in the recorded local run. The API assistant uses a restricted set of read-only analytics and prediction tools.
 
-![AgentOps Dashboard](docs/screenshots/overview.png)
+## Model results
 
-## Live Demonstration
+### How the model was selected
 
-Access the deployed application without installing any software.
+Of the 10,000 orders, 9,000 have delivery outcomes and 1,000 are pending. Only completed orders were used for model development.
 
-**[Launch AgentOps](https://ai-agentops-akshay.streamlit.app)**
+| Split | Orders | Purpose |
+|---|---:|---|
+| Training | 6,300 | Fit preprocessing and classifiers, tune with cross-validation |
+| Validation | 1,350 | Compare candidates and select the alert threshold |
+| Test | 1,350 | Evaluate the selected model and compare thresholds |
+| Pending | 1,000 | Score orders with unknown outcomes |
 
-The public application uses synthetic data and a trained machine
-learning pipeline. It includes interactive analytics, individual
-order predictions, rule-based business queries, PDF generation and
-simulated email approval.
+I compared a dummy baseline, Logistic Regression, Decision Tree, Random Forest and Gradient Boosting. The two tuned finalists were close. Gradient Boosting led on cross-validation average precision (0.4818 vs. 0.4814), while Logistic Regression led on validation average precision (0.4734 vs. 0.4718). I selected **Logistic Regression** for its competitive results and interpretable coefficients.
 
-The full local implementation includes Gemini-powered tool calling,
-LangGraph orchestration, FastAPI services and conversation memory.
+The pipeline takes nine inputs: order value, distance, warehouse load, city, product category, payment method, delivery partner, weather and traffic. The saved pipeline applies the fitted preprocessing steps when scoring new orders.
 
-## Project Highlights
+### What changing the threshold did
 
-| Category | Achievement |
-|---|---:|
-| Synthetic orders | 10,000 |
-| Historical deliveries | 9,000 |
-| Pending orders | 1,000 |
-| ML models evaluated | 5 |
-| ML input features | 9 |
-| AI tools | 13 |
-| FastAPI endpoints | 24 |
-| Automated tests passed locally | 84 |
-| Dashboard modules | 6 |
-| Optimized test recall | 72.27% |
-| Test ROC AUC | 0.7133 |
+The selected **0.24** cutoff met the validation recall target of 70%. Both columns below use the same 1,350 held-out orders, including 375 actual delays.
 
-## Business Problem
+| Test metric | Default 0.50 | Selected 0.24 |
+|---|---:|---:|
+| Delays detected | 94 | **271** |
+| Delays missed | 281 | **104** |
+| False alerts | 50 | 426 |
+| Correct on-time predictions | 925 | 549 |
+| Total alerts | 144 | 697 |
+| Recall | 25.07% | **72.27%** |
+| Precision | 65.28% | 38.88% |
+| Accuracy | 75.48% | 60.74% |
+| F1 score | 0.3622 | 0.5056 |
+| F2 score | 0.2859 | 0.6168 |
 
-E-commerce operations teams frequently encounter challenges involving
-delivery delays, warehouse congestion, logistics partner performance
-and manual reporting.
+**Operational implication.** At the selected cutoff, about 39 of every 100 alerts corresponded to actual delays in this test. A team with limited capacity could review the highest scores first. Choosing a real operating threshold would require the cost of a missed delay, the cost of a review and the team's daily capacity.
 
-AgentOps addresses these challenges through four capabilities.
+ROC AUC was **0.7133** and average precision was **0.5162** at both cutoffs because the underlying risk scores stayed the same.
 
-- **Descriptive analytics** — Understand historical delivery performance.
-- **Predictive analytics** — Estimate delay risk for pending orders.
-- **Conversational analytics** — Retrieve business insights using natural language.
-- **Workflow automation** — Generate reports and prepare communications for review.
+![Held-out model metrics and confusion matrix](docs/screenshots/model_performance.png)
 
-## Core Features
+### How to read the pending queue
 
-### Business Intelligence
+| Risk band | Estimated delay risk | Orders | Suggested action |
+|---|---:|---:|---|
+| High | 60% or above | 32 | Review first |
+| Medium | 24% to below 60% | 481 | Monitor progress |
+| Low | Below 24% | 487 | Continue standard fulfillment |
 
-- Historical delivery performance analysis
-- City-level delivery comparisons
-- Delivery partner benchmarking
-- Weather and traffic analysis
-- Warehouse utilization analysis
-- Interactive charts and downloadable CSV files
+The model flagged **513 of 1,000 pending orders**. This is the share crossing the review threshold. The average predicted risk was **27.56%**. Actual outcomes for these orders are unknown. For comparison, **2,497 of 9,000 completed orders** arrived late (27.74%).
 
-### Machine Learning
+## Architecture
 
-- Automated preprocessing pipelines
-- Numerical and categorical feature transformation
-- Multiple classification algorithms
-- Cross-validation and hyperparameter tuning
-- Decision threshold optimization
-- Batch and individual order predictions
-- Risk-based order prioritization
-- Model serialization and evaluation
-
-### Agentic AI
-
-- Google Gemini integration
-- Dynamic function calling
-- Structured tool schemas
-- Intent classification and routing
-- LangGraph workflow orchestration
-- Multi-step business analysis
-- Conversation memory
-- Session isolation
-- Grounded answers using operational data
-
-### Workflow Automation
-
-- Automated business chart generation
-- PDF business reports
-- Email draft generation
-- Human approval and rejection workflows
-- Simulated email delivery
-- Approved live email delivery through the local CLI
-
-### Software Engineering
-
-- Modular Python architecture
-- FastAPI REST services
-- Interactive Swagger documentation
-- Streamlit dashboard
-- Docker containerization
-- Docker Compose networking
-- Health checks
-- Automated testing
-- GitHub Actions continuous integration
-
----
-
-## Technology Stack
-
-| Layer | Technologies |
-|---|---|
-| Programming | Python 3.12 |
-| Data Processing | Pandas, NumPy |
-| Machine Learning | Scikit-learn |
-| Database | SQLite, SQLAlchemy |
-| Generative AI | Google Gemini |
-| Agent Orchestration | LangGraph |
-| Backend | FastAPI, Uvicorn |
-| Frontend | Streamlit |
-| Visualization | Plotly, Matplotlib |
-| Reporting | ReportLab |
-| Model Persistence | Joblib |
-| Testing | Unittest |
-| Containerization | Docker, Docker Compose |
-| Continuous Integration | GitHub Actions |
-| Demo Hosting | Streamlit Community Cloud |
-| Version Control | Git, GitHub |
-
----
-
-## System Architecture
-
-The full application separates the presentation layer, API services,
-agent orchestration, business tools and data storage.
+### Full application
 
 ```mermaid
 flowchart TB
-
-    USER([Business User])
-
-    subgraph UI["Presentation Layer"]
-        ST[Streamlit Dashboard]
-        SW[Swagger UI]
-    end
-
-    subgraph API["Application Layer"]
-        FAST[FastAPI Backend]
-        SESSION[Session Manager]
-        ROUTES[API Routes]
-    end
-
-    subgraph AGENT["Intelligent Agent Layer"]
-        GRAPH[LangGraph Workflow]
-        ROUTER[Intent Router]
-        GEMINI[Gemini Tool Agent]
-        MEMORY[Conversation Memory]
-        MULTI[Multi-Step Workflow]
-    end
-
-    subgraph TOOLS["Business Tools"]
-        SQL[SQL Analytics]
-        PRED[ML Predictions]
-        REPORT[PDF Reporting]
-        EMAIL[Email Automation]
-    end
-
-    subgraph DATA["Data and Model Layer"]
-        DB[(SQLite Database)]
-        MODEL[Trained ML Pipeline]
-        FILES[(Generated Reports)]
-    end
-
-    USER --> ST
-    USER --> SW
-
-    ST --> FAST
-    SW --> FAST
-
-    FAST --> ROUTES
-    ROUTES --> SESSION
-    SESSION --> GRAPH
-
-    GRAPH <--> MEMORY
-    GRAPH --> ROUTER
-
-    ROUTER --> GEMINI
-    ROUTER --> MULTI
-
-    GEMINI --> SQL
-    GEMINI --> PRED
-
-    MULTI --> SQL
-    MULTI --> PRED
-
-    ROUTES --> SQL
-    ROUTES --> PRED
-    ROUTES --> REPORT
-    ROUTES --> EMAIL
-
-    SQL --> DB
-    PRED --> DB
-    PRED --> MODEL
-
-    REPORT --> SQL
-    REPORT --> PRED
-    REPORT --> FILES
-
-    EMAIL --> APPROVAL{Human Approval}
-
-    APPROVAL -->|Approved| PREVIEW[Approved Draft / Dry Run]
-    APPROVAL -->|Rejected| CANCEL[Cancel Request]
-
-    style ST fill:#2563eb,color:#fff
-    style FAST fill:#059669,color:#fff
-    style GRAPH fill:#7c3aed,color:#fff
-    style GEMINI fill:#2563eb,color:#fff
-    style MODEL fill:#d97706,color:#fff
-    style APPROVAL fill:#be123c,color:#fff
+    UI["Streamlit dashboard"] --> API["FastAPI routes"]
+    API --> S["Session manager"]
+    S --> G["LangGraph workflow"]
+    G <--> M["Conversation memory"]
+    G --> R{"Intent router"}
+    R --> A["Gemini tool agent"]
+    R --> W["Multi-step analysis"]
+    A --> T["Read-only analytics and prediction tools"]
+    W --> T
+    API --> T
+    T --> DB[("SQLite")]
+    T --> ML["Saved ML pipeline"]
+    API --> P["PDF reporting"]
+    P --> T
+    API --> E["Email draft"]
+    E --> H{"Human decision"}
+    H -->|Approve| D["API dry run"]
+    H -->|Reject| C["Cancel"]
 ```
 
-## Public Cloud Architecture
+For a question about the worst-performing city, the workflow retrieves city-level delivery statistics, selects the city with the highest delay rate, then passes that city to the prediction tool. The response distinguishes observed delays from predicted risks.
 
-The public demonstration uses a lightweight deployment architecture
-that performs inference directly inside Streamlit.
+### Public demo
 
 ```mermaid
 flowchart LR
-
-    USER([Visitor]) --> APP[Streamlit Cloud]
-
-    APP --> DATA[(Synthetic CSV)]
-    APP --> ML[Trained ML Model]
-    APP --> QA[Business Query Engine]
-    APP --> PDF[PDF Generator]
-    APP --> EMAIL[Email Approval Simulation]
-
-    DATA --> ML
-
-    style APP fill:#e11d48,color:#fff
-    style ML fill:#2563eb,color:#fff
-    style DATA fill:#059669,color:#fff
+    CSV["Synthetic orders"] --> UI["Streamlit app"]
+    Model["Saved classifier and configuration"] --> UI
+    UI --> Charts["Analytics and risk filters"]
+    UI --> QA["Rule-based assistant"]
+    UI --> PDF["PDF and email preview"]
 ```
 
-### Deployment Comparison
+### Where to start reading the code
 
-| Feature | Full Docker Application | Public Cloud Demo |
-|---|---|---|
-| Interactive dashboard | Yes | Yes |
-| ML inference | Yes | Yes |
-| Individual predictions | Yes | Yes |
-| Business analytics | Yes | Yes |
-| Data source | SQLite | Synthetic CSV |
-| Gemini integration | Yes | Disabled |
-| LangGraph workflows | Yes | Disabled |
-| Rule-based queries | Yes | Yes |
-| FastAPI backend | Yes | No |
-| PDF reports | Five pages | Three pages |
-| Email approval | Yes | Simulated |
-| Live email | Approved local CLI | Disabled |
-
----
-
-## Dataset
-
-The project uses a synthetic e-commerce dataset containing
-10,000 orders.
-
-| Order Status | Records | Percentage |
-|---|---:|---:|
-| Delivered | 9,000 | 90% |
-| Pending | 1,000 | 10% |
-| Total | 10,000 | 100% |
-
-### Input Features
-
-| Feature | Description |
+| Area | Entry point |
 |---|---|
-| order_value | Total order value |
-| distance_km | Delivery distance |
-| warehouse_load | Warehouse utilization |
-| customer_city | Destination city |
-| product_category | Product classification |
-| payment_method | Payment category |
-| delivery_partner | Assigned logistics provider |
-| weather_condition | Weather conditions |
-| traffic_level | Traffic conditions |
-
-### Target Variable
-
-`is_delayed`
-
-- `0` — Delivered on time
-- `1` — Delivered late
-
-Pending orders are reserved for inference because their final
-delivery outcomes are unknown.
-
----
-
-## Machine Learning Pipeline
-
-```mermaid
-flowchart TD
-
-    A[10000 Synthetic Orders] --> B{Order Status}
-
-    B -->|Delivered| C[9000 Historical Orders]
-    B -->|Pending| D[1000 Pending Orders]
-
-    C --> E[Feature Preparation]
-
-    E --> F[Training Set 6300]
-    E --> G[Validation Set 1350]
-    E --> H[Test Set 1350]
-
-    F --> I[Preprocessing Pipeline]
-
-    I --> J[Train Five Classifiers]
-
-    J --> K[Cross Validation and Tuning]
-
-    K --> L[Threshold Optimization]
-    G --> L
-
-    L --> M[Final Model Selection]
-
-    M --> N[Held-Out Test Evaluation]
-    H --> N
-
-    N --> O[Serialized ML Pipeline]
-
-    O --> P[Batch Inference]
-    D --> P
-
-    P --> Q{Risk Classification}
-
-    Q --> R[High Risk]
-    Q --> S[Medium Risk]
-    Q --> T[Low Risk]
-
-    style O fill:#2563eb,color:#fff
-    style R fill:#dc2626,color:#fff
-    style S fill:#d97706,color:#fff
-    style T fill:#059669,color:#fff
-```
-
-### Models Evaluated
-
-| Algorithm | Purpose |
-|---|---|
-| Dummy Classifier | Establish a baseline |
-| Logistic Regression | Interpretable probability estimation |
-| Decision Tree | Nonlinear decision rules |
-| Random Forest | Ensemble learning |
-| Gradient Boosting | Sequential error correction |
-
-### Model Selection
-
-Logistic Regression and Gradient Boosting were selected for
-hyperparameter tuning and threshold analysis.
-
-Logistic Regression was selected for the final pipeline based on
-competitive validation performance, interpretability and its
-operating characteristics at the selected threshold.
-
----
-
-## Machine Learning Results
-
-### Final Model Configuration
-
-| Parameter | Value |
-|---|---|
-| Algorithm | Logistic Regression |
-| Model Version | 1.0.0 |
-| Training Records | 6,300 |
-| Validation Records | 1,350 |
-| Testing Records | 1,350 |
-| Input Features | 9 |
-| Classification Threshold | 0.24 |
-
-### Held-Out Test Performance
-
-| Metric | Default Threshold | Optimized Threshold |
-|---|---:|---:|
-| Threshold | 0.50 | 0.24 |
-| Accuracy | 75.48% | 60.74% |
-| Precision | 65.28% | 38.88% |
-| Recall | 25.07% | **72.27%** |
-| F1 Score | 0.3622 | **0.5056** |
-| F2 Score | 0.2859 | **0.6168** |
-| ROC AUC | 0.7133 | 0.7133 |
-| Average Precision | 0.5162 | 0.5162 |
-
-### Confusion Matrix Comparison
-
-| Outcome | Default | Optimized |
-|---|---:|---:|
-| True Negatives | 925 | 549 |
-| False Positives | 50 | 426 |
-| False Negatives | 281 | 104 |
-| True Positives | 94 | 271 |
-| Total Alerts | 144 | 697 |
-
-### Threshold Optimization Impact
-
-Lowering the classification threshold from 0.50 to 0.24 resulted in:
-
-- 47.20 percentage-point improvement in recall.
-- 177 additional delayed orders detected.
-- Approximately 63% fewer missed delays.
-- Improved F1 and F2 scores.
-- 376 additional false alerts.
-
-The optimized threshold prioritizes delay detection while increasing
-the manual review workload.
-
-The threshold was selected using validation data and evaluated on a
-separate held-out test set.
-
-![Model Performance](docs/screenshots/model_performance.png)
-
----
-
-## Business Insights
-
-### Historical Delivery Performance
-
-| Metric | Result |
-|---|---:|
-| Historical Deliveries | 9,000 |
-| Delayed Deliveries | 2,497 |
-| Historical Delay Rate | 27.74% |
-| Highest City Delay Rate | Pune — 29.90% |
-| Lowest City Delay Rate | Mumbai — 25.52% |
-| Highest Partner Delay Rate | Courier_D — 35.71% |
-| Storm Condition Delay Rate | 57.31% |
-| High Warehouse Load Delay Rate | 43.26% |
-
-These results describe associations within the synthetic dataset.
-
-### Pending Order Risk Distribution
-
-| Risk Level | Orders | Percentage |
-|---|---:|---:|
-| High | 32 | 3.20% |
-| Medium | 481 | 48.10% |
-| Low | 487 | 48.70% |
-| Total | 1,000 | 100% |
-
-| Business Metric | Value |
-|---|---:|
-| Flagged Orders | 513 |
-| Flagged Order Rate | 51.30% |
-| Average Predicted Risk | 27.56% |
-| Flagged Order Value | INR 13,953,049 |
-| High-Risk Order Value | INR 1,136,597 |
-
-Risk classifications are predictions. Actual outcomes for pending
-orders remain unknown.
-
-Order values should not be interpreted as financial losses or
-savings.
-
----
-
-## Agentic AI Workflow
-
-The full application uses Gemini and LangGraph to select tools,
-retrieve operational data and coordinate multi-step tasks.
-
-### Example Business Request
-
-> Find the worst-performing city and show its top five risky orders.
-
-### Workflow Execution
-
-```mermaid
-sequenceDiagram
-
-    actor User
-    participant UI as Streamlit
-    participant API as FastAPI
-    participant Agent as LangGraph
-    participant SQL as SQL Tool
-    participant ML as Prediction Tool
-
-    User->>UI: Submit business question
-    UI->>API: Send authenticated session request
-    API->>Agent: Execute workflow
-    Agent->>SQL: Retrieve city performance
-    SQL-->>Agent: Historical delivery statistics
-    Agent->>Agent: Identify worst-performing city
-    Agent->>ML: Retrieve top risk orders for that city
-    ML-->>Agent: Predicted order risks
-    Agent->>Agent: Generate combined response
-    Agent-->>API: Business insights
-    API-->>UI: Return response
-    UI-->>User: Display recommendations
-```
-
-### Example Queries
-
-- Which delivery partner has the highest delay percentage?
-- Which city has the worst delivery performance?
-- Show the top five risky pending orders.
-- What is the predicted risk for order ORD09597?
-- Compare historical delivery delays and pending order risks.
-- Find the worst-performing city and show its riskiest orders.
-
----
-
-## Application Gallery
-
-### 1. Operations Overview
-
-![Overview](docs/screenshots/overview.png)
-
-### 2. Business Analytics
-
-![Analytics](docs/screenshots/analytics.png)
-
-### 3. Machine Learning Predictions
-
-![Predictions](docs/screenshots/predictions.png)
-
-### 4. Individual Order Prediction
-
-![Order Prediction](docs/screenshots/order_prediction.png)
-
-### 5. Operations Assistant
-
-![Assistant](docs/screenshots/assistant.png)
-
-### 6. Automated PDF Reporting
-
-![Reports](docs/screenshots/report.png)
-
-### 7. Human Approval Workflow
-
-![Email Approval](docs/screenshots/email.png)
-
-### 8. FastAPI Documentation
-
-![Swagger](docs/screenshots/swagger.png)
-
-### 9. Continuous Integration
-
-![CI Pipeline](docs/screenshots/ci.png)
-
----
-
-## Project Structure
-
-```text
-AgentOps/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── .streamlit/
-│   └── config.toml
-├── agents/
-├── api/
-│   ├── routes/
-│   ├── main.py
-│   └── session_manager.py
-├── app/
-├── cloud/
-│   ├── assets/
-│   ├── prepare_cloud.py
-│   ├── requirements.txt
-│   └── streamlit_app.py
-├── data/
-├── database/
-├── docs/
-│   ├── architecture/
-│   └── screenshots/
-├── experiments/
-├── frontend/
-├── ml/
-├── models/
-├── notebooks/
-├── reports/
-├── tests/
-├── tools/
-├── .dockerignore
-├── .env.example
-├── .gitignore
-├── docker-compose.yml
-├── Dockerfile
-├── requirements.txt
-└── README.md
-```
-
----
-
-## Installation
-
-### Prerequisites
-
-- Python 3.12
-- Git
-- Docker Desktop for the containerized application
-- Gemini API credentials for the full AI assistant
-
-### Clone the Repository
-
-```bash
+| Public demo and navigation | [cloud/streamlit_app.py](cloud/streamlit_app.py) |
+| Demo asset export and verification | [cloud/prepare_cloud.py](cloud/prepare_cloud.py) |
+| Model development | [Preprocessing](ml/preprocess.py) · [Training](ml/train.py) · [Tuning](ml/tune.py) · [Threshold selection](ml/threshold.py) |
+| Evaluation and inference | [Evaluation](ml/evaluate.py) · [Prediction](ml/predict.py) |
+| SQL and data loading | [Database modules](database/) |
+| Agent orchestration | [Graph](agents/graph.py) · [Router](agents/router.py) · [Multi-step workflow](agents/multi_step.py) |
+| Tool definitions | [Tool schemas](tools/tools_schema.py) · [Implementations](tools/) |
+| API and sessions | [FastAPI entry point](api/main.py) · [Routes](api/routes/) · [Session manager](api/session_manager.py) |
+| Full dashboard | [Frontend](frontend/dashboard.py) · [API client](frontend/api_client.py) |
+| Quality checks | [Tests](tests/) · [GitHub Actions](.github/workflows/ci.yml) |
+
+## Run locally
+
+The commands below use Windows PowerShell and Python 3.12. Start from a fresh clone.
+
+```powershell
 git clone https://github.com/AKsHAY-528/AgentOps.git
-
-cd AgentOps
+Set-Location AgentOps
+python -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
 ```
 
-### Option 1 — Run the Standalone Demonstration
+### Option A — Standalone demo
 
-The standalone demonstration includes the synthetic dataset,
-trained model and configuration.
+This is the shortest path to reproducing the public app. The CSV, model and configuration are included in [cloud/assets](cloud/assets/).
 
 ```powershell
-python -m venv .venv
-
-.\.venv\Scripts\Activate.ps1
-
 python -m pip install -r cloud/requirements.txt
-
-python -m streamlit run cloud/streamlit_app.py
+python -m streamlit run cloud/streamlit_app.py --server.port 8502
 ```
 
-Open http://localhost:8501
+Open [localhost:8502](http://localhost:8502). No Docker, database setup or external API credentials are required. Load Joblib models only from sources you trust.
 
-No Gemini credentials are required for this version.
+### Option B — Full application with Docker Compose
 
-### Option 2 — Full Local Application
-
-Create and activate a Python virtual environment.
+Install Docker Desktop and start its engine. Use the root requirements for local tooling. If you already ran Option A, a separate virtual environment keeps the two dependency sets isolated.
 
 ```powershell
-python -m venv .venv
-
-.\.venv\Scripts\Activate.ps1
-
 python -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Create the local environment configuration.
+Configure the Gemini API key and an available model in your local `.env` for conversational features. Keep credentials out of Git. Live email requires separate SMTP configuration and explicit approval.
+
+**Prepare the runtime files before starting Compose.** The full SQLite database is excluded from Git. The demo CSV is a selected-column export. Use the [synthetic data generator](database/seed_data.py) and [database loader](database/load_data.py) for the full dataset. For a fresh setup, run the following from the repository root.
 
 ```powershell
-Copy-Item .env.example .env
+python -m database.seed_data
+python -m database.load_data
+if (!(Test-Path models/delay_model.joblib)) {
+    Copy-Item cloud/assets/delay_model.joblib models/delay_model.joblib
+}
+python -m database.queries
 ```
 
-Configure the required credentials in `.env`.
-
-```env
-GEMINI_API_KEY=your_api_key_here
-GEMINI_MODEL=gemini-3.5-flash-lite
-```
-
-Use an available model supported by your Gemini account.
-
-### Runtime Resources
-
-The full application requires a populated SQLite database and
-trained machine learning assets.
-
-```text
-database/agentops.db
-models/delay_model.joblib
-models/model_config.json
-```
-
-The database and training modules are located in the `database`
-and `ml` directories.
-
-The trained demonstration model can be copied into the local
-model directory.
+Check that the queries return historical orders. The recorded dataset had 9,000 delivered orders. Verify all three runtime files before continuing.
 
 ```powershell
-Copy-Item cloud/assets/delay_model.joblib models/delay_model.joblib
-```
-
-Provision the SQLite database using the project's synthetic
-data generation and loading workflow before starting the services.
-
-### Run with Docker Compose
-
-```bash
+foreach ($file in @("database/agentops.db", "models/delay_model.joblib", "models/model_config.json")) {
+    if (!(Test-Path $file -PathType Leaf)) { throw "Missing file $file" }
+}
+docker compose config --quiet
 docker compose up --build -d
-```
-
-Check the running containers.
-
-```bash
 docker compose ps
+Invoke-RestMethod http://localhost:8000/health
 ```
 
-View application logs.
+| Service | Address |
+|---|---|
+| Dashboard | [localhost:8501](http://localhost:8501) |
+| Interactive Swagger UI | [localhost:8000/docs](http://localhost:8000/docs) |
+| Health check | [localhost:8000/health](http://localhost:8000/health) |
 
-```bash
+The frontend reaches FastAPI at `http://backend:8000` inside the Compose network. The backend reads mounted data and model files and writes generated reports to `reports/`.
+
+To inspect logs or stop the services, run the relevant command.
+
+```powershell
 docker compose logs --tail 50
-```
-
-Stop the application.
-
-```bash
 docker compose down
 ```
 
-### Run Without Docker
+### Try the API
 
-Start FastAPI.
+Start with a read-only request.
 
-```bash
-python -m uvicorn api.main:app --reload
+```powershell
+Invoke-RestMethod http://localhost:8000/analytics/partners
 ```
 
-Start Streamlit in a separate terminal.
+For chat, open Swagger UI, execute `POST /chat/session`, and enter the returned session token through **Authorize**. Use the request schema shown for `POST /chat/ask`. Keep the session token out of screenshots.
 
-```bash
-python -m streamlit run frontend/dashboard.py
-```
-
-## Application URLs
-
-| Service | URL |
+| Endpoint | Purpose |
 |---|---|
-| Live Demo | https://ai-agentops-akshay.streamlit.app |
-| Local Dashboard | http://localhost:8501 |
-| API Documentation | http://localhost:8000/docs |
-| Health Check | http://localhost:8000/health |
+| `GET /analytics/overall` | Historical delivery totals |
+| `GET /analytics/partners` | Compare couriers |
+| `GET /predictions/summary` | Review pending risk bands |
+| `GET /predictions/top?limit=5` | Retrieve the five highest risk scores |
+| `POST /chat/session` | Start a conversation |
+| `POST /chat/ask` | Ask a question within a session |
 
----
+## Screenshots
+
+Expand a section to see the full interface. The app images show the standalone demo. Swagger and CI show the development tools.
+
+<details>
+<summary><strong>Operations overview and business analytics</strong></summary>
+
+![Overview with clickable risk cards, courier comparison and pending risk distribution](docs/screenshots/overview.png)
+
+![Business analytics showing historical delay rates and a detailed breakdown](docs/screenshots/analytics.png)
+
+</details>
+
+<details>
+<summary><strong>Pending orders and individual risk assessment</strong></summary>
+
+![Pending orders with city and risk filters](docs/screenshots/predictions.png)
+
+![Individual order details, predicted risk and recommended action](docs/screenshots/order_prediction.png)
+
+</details>
+
+<details>
+<summary><strong>Business questions, PDF reporting and email approval</strong></summary>
+
+![Demo assistant comparing courier delay rates](docs/screenshots/assistant.png)
+
+![Report generation screen with a downloadable PDF](docs/screenshots/report.png)
+
+![Approved email draft in simulation mode](docs/screenshots/email.png)
+
+</details>
+
+<details>
+<summary><strong>FastAPI documentation and continuous integration</strong></summary>
+
+![Swagger UI for the local FastAPI service](docs/screenshots/swagger.png)
+
+![GitHub Actions results for Python tests and Docker build validation](docs/screenshots/ci.png)
+
+</details>
 
 ## Testing
 
-The project includes 84 automated tests covering core application
-workflows.
+With the full project dependencies installed, run the test suite from the repository root.
 
-Testing areas include:
-
-- API integration
-- Intent routing
-- Tool execution
-- Multi-step workflows
-- Conversation memory
-- Session isolation
-- Human approval workflows
-- Error handling
-
-Run the complete test suite.
-
-```bash
+```powershell
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-## Continuous Integration
+The suite covers API integration, intent routing, multi-step workflows, session isolation, conversation memory and approval handling. [GitHub Actions](https://github.com/AKsHAY-528/AgentOps/actions) runs dependency checks, syntax checks and tests before validating the Docker build and imports. Streamlit Community Cloud deploys the public app separately from `main`.
 
-GitHub Actions validates changes pushed to the main branch and
-pull requests targeting main.
+### Refresh the screenshots
 
-```mermaid
-flowchart LR
+Start the demo on port 8502 and the local API on port 8000. In another terminal, run the [Playwright capture script](scripts/capture_screenshots.py).
 
-    A[Git Push] --> B[Install Dependencies]
-
-    B --> C[Syntax Validation]
-
-    C --> D[Automated Tests]
-
-    D --> E{Tests Passed?}
-
-    E -->|Yes| F[Docker Build]
-
-    E -->|No| G[Fail Workflow]
-
-    F --> H[Dependency Validation]
-
-    H --> I[CI Successful]
-
-    style G fill:#dc2626,color:#fff
-    style I fill:#059669,color:#fff
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+python scripts/capture_screenshots.py
 ```
 
-[View CI Workflow](https://github.com/AKsHAY-528/AgentOps/actions)
+The script captures ten images. Save the latest successful Actions run separately as `docs/screenshots/ci.png`. Review all screenshots for cropping, loading states and private information before committing.
 
----
+## Limitations and next steps
 
-## Responsible AI and Security
-
-- Synthetic demonstration data
-- Environment-based credential management
-- Controlled tool execution
-- Human approval for sensitive email workflows
-- Separation of historical observations and predictions
-- Session-based conversation isolation
-- Disabled external email delivery in the public demonstration
-- Bounded Gemini request retries
-
-## Limitations
-
-- The model was trained on synthetic data.
-- Performance on real operational data remains unvalidated.
-- Higher prediction recall increases false alerts.
-- Gemini functionality depends on API availability and quotas.
-- The public assistant supports predefined analytical query patterns.
-- SQLite is intended for the current demonstration workload.
-
-## Future Improvements
-
-- PostgreSQL integration
-- Model drift detection
-- Automated model retraining
-- SHAP-based prediction explanations
-- Role-based access control
-- Persistent conversation storage
-- Centralized monitoring and observability
-- Automated deployment pipelines
-- Cloud deployment of the full agentic backend
-
----
+- **Synthetic data.** The measured results describe this simulation. Real-world performance and financial impact have not been established.
+- **Alert volume.** The lower threshold increases manual review. A useful next experiment is to measure recall when the team can review only the top 50 or 100 orders each day.
+- **Validation.** Before real use, evaluate on later delivery periods, check that every feature is known when scoring, and measure probability calibration across cities and couriers.
+- **Deployment.** The public demo deliberately limits external actions. A shared production backend would need access controls, monitoring and durable session storage.
 
 ## Author
 
-**Akshay Sharma**
-
-Machine Learning | Generative AI | Agentic AI | Python Development
-
-[GitHub](https://github.com/AKsHAY-528) ·
-[Live Application](https://ai-agentops-akshay.streamlit.app)
-
----
-
-<div align="center">
-
-Built with Python, Machine Learning and Agentic AI.
-
-</div>
+**Akshay Sharma** · [GitHub](https://github.com/AKsHAY-528) · [Live demo](https://ai-agentops-akshay.streamlit.app/)
