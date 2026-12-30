@@ -85,11 +85,6 @@ st.markdown(
         transition: all 0.2s ease;
     }
 
-    [data-testid="stMetric"]:hover {
-        border-color: #3B82F6;
-        transform: translateY(-2px);
-    }
-
     [data-testid="stMetricValue"] {
         color: #F8FAFC;
         font-weight: 700;
@@ -465,42 +460,65 @@ def risk_table(data):
 # 9. SIDEBAR NAVIGATION
 # ============================================================
 
+NAV = ["Home", "Overview", "Business Analytics", "ML Predictions",
+       "AI Assistant", "Reports", "Email Automation", "Dataset"]
+VIEWS = ["Pending Orders", "Individual Prediction", "Model Performance"]
+
+
+def navigate(destination, risk="All", view="Pending Orders"):
+    st.session_state.page = destination
+    if destination == "ML Predictions":
+        st.session_state.city = "All"
+        st.session_state.risk = risk
+        st.session_state.view = view
+
+
+def tile(key, title, value, explanation, destination, risk="All", view="Pending Orders"):
+    st.button(
+        f"**{title}  ·  {value} →**  \n{explanation}",
+        key="tile_" + key, width="stretch",
+        on_click=navigate, args=(destination, risk, view)
+    )
+
+
+st.markdown("""
+<style>
+[class*="st-key-tile_"] button {
+    min-height: 7.4rem; justify-content: flex-start; text-align: left;
+    background: #111e33; border: 1px solid #304360; padding: 1rem;
+    border-radius: 15px; color: #b9c9df;
+}
+[class*="st-key-tile_"] button p {text-align:left; line-height:1.55}
+[class*="st-key-tile_"] button strong {font-size:1.09rem;color:#f1f6ff}
+[class*="st-key-tile_"] button:hover {background:#172f51;border-color:#60a5fa}
+.st-key-tile_High button {border-left:4px solid #fb7185}
+.st-key-tile_Medium button {border-left:4px solid #fbbf24}
+.st-key-tile_Low button {border-left:4px solid #34d399}
+.intro {background:linear-gradient(115deg,#102543,#111d31);
+    padding:clamp(18px,4vw,40px);border:1px solid #29456a;border-radius:20px}
+.intro small {color:#93c5fd;letter-spacing:.13em;font-weight:700}
+.intro h1 {font-size:clamp(1.85rem,4vw,3rem);line-height:1.1;padding:.8rem 0}
+.intro p {max-width:65ch;color:#d3e0f2;margin:0}
+.story,.objective {background:#111c2e;border:1px solid #293b55;border-radius:16px;padding:1.25rem;color:#cbd5e1}
+.story {min-height:12rem}
+.story h3 {font-size:1.15rem;padding:0 0 .6rem}
+.story p {margin:0;line-height:1.6}
+.objective {border-left:4px solid #60a5fa;margin-bottom:1rem}
+.objective b {color:#93c5fd}
+@media(max-width:640px){
+    .story {min-height:0}
+    [class*="st-key-tile_"] button {min-height:4.6rem;padding:.7rem}
+    .block-container {padding-inline:1rem;padding-top:4rem}
+}
+</style>
+""", unsafe_allow_html=True)
+
 with st.sidebar:
-
-    st.markdown(
-        """
-        <div class="brand">
-            Agent<span>Ops</span>
-        </div>
-
-        <div class="brand-subtitle">
-            AI OPERATIONS PLATFORM
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
+    st.markdown('<div class="brand">Agent<span>Ops</span></div>',
+                unsafe_allow_html=True)
+    st.caption("Delivery operations • Synthetic demo")
+    page = st.radio("Navigation", NAV, key="page")
     st.divider()
-
-    page = st.radio(
-
-        "NAVIGATION",
-
-        [
-
-            "Overview",
-            "Business Analytics",
-            "ML Predictions",
-            "AI Assistant",
-            "Reports",
-            "Email Automation"
-
-        ]
-
-    )
-
-    st.divider()
-
     st.success("ML model loaded")
 
     st.info("Public demonstration")
@@ -521,65 +539,169 @@ with st.sidebar:
 # 10. OVERVIEW PAGE
 # ============================================================
 
-def overview_page():
+def risk_cards():
+    for col, level, count, detail in zip(
+        st.columns(3), ["High", "Medium", "Low"],
+        [high_risk, medium_risk, low_risk],
+        [f"{HIGH_RISK_THRESHOLD:.0%} or more. Review first.",
+         f"{threshold:.0%} to under {HIGH_RISK_THRESHOLD:.0%}. Monitor progress.",
+         f"Below {threshold:.0%}. Follow standard delivery steps."]
+    ):
+        with col:
+            tile(level, level + " risk", f"{count:,}", detail, "ML Predictions", level)
 
-    page_header(
 
-        "Operations Overview",
-
-        "Delivery performance, predictive insights "
-        "and operational intelligence."
-
-    )
-
-    col1, col2, col3, col4 = st.columns(4)
-
-    col1.metric(
-        "Total Orders",
-        f"{total_orders:,}"
-    )
-
-    col2.metric(
-        "Delivered Orders",
-        f"{total_delivered:,}"
-    )
-
-    col3.metric(
-        "Historical Delay Rate",
-        f"{delay_rate:.2f}%"
-    )
-
-    col4.metric(
-        "Pending Orders",
-        f"{total_pending:,}"
-    )
-
+def home_page():
+    st.html("""
+    <style>
+    .intro.ao-hero {overflow:hidden;position:relative;isolation:isolate;
+        background:radial-gradient(ellipse at 87% 110%,#184675 0%,transparent 58%),linear-gradient(115deg,#102543,#101c30)}
+    .ao-road {position:relative;height:112px;margin:12px 0 0;isolation:isolate}
+    .ao-road img {display:block}
+    .ao-road .city {position:absolute;bottom:28px;width:100%;height:83px;opacity:.55;z-index:-1}
+    .ao-road .lane {position:absolute;bottom:27px;height:3px;left:0;right:0;
+        background:repeating-linear-gradient(90deg,#537299 0 6px,transparent 6px 12px)}
+    .ao-road .lane:before {content:"";display:block;width:100%;height:100%;
+        background:linear-gradient(90deg,#60a5fa,#70ebd4);transform-origin:left;box-shadow:0 0 10px #46cdff66}
+    .ao-road .van {position:absolute;bottom:33px;left:100%;width:50px;transform:translateX(-50%)}
+    .ao-road .stop {position:absolute;bottom:0;font:600 13px/16px sans-serif;color:#c9dcf6}
+    .ao-road .stop:before {content:"";position:absolute;bottom:22px;left:0;width:13px;height:13px;
+        border-radius:50%;background:#112540;border:3px solid #84c4ff;box-sizing:border-box}
+    .ao-road .mid {left:50%;transform:translateX(-50%);color:#ffdb88}
+    .ao-road .mid:before {left:calc(50% - 6.5px);border-color:#fbc45e}
+    .ao-road .end {right:0;color:#83f0d6}
+    .ao-road .end:before {left:auto;right:0;border-color:#61e5c2}
+    .ao-road .track {position:absolute;inset:0 25px}
+    @keyframes aoDrive {0%{left:0} 43%,57%{left:50%} 100%{left:100%}}
+    @keyframes aoTrail {0%{transform:scaleX(0)} 43%,57%{transform:scaleX(.5)} 100%{transform:scaleX(1)}}
+    @keyframes aoPing {from{box-shadow:0 0 0 0 #ffca6899}to{box-shadow:0 0 0 15px #ffca6800}}
+    @media(prefers-reduced-motion:no-preference){
+      .ao-road .van {animation:aoDrive 4s ease-in-out both}
+      .ao-road .lane:before {animation:aoTrail 4s ease-in-out both}
+      .ao-road .mid:before {animation:aoPing .85s 1.6s}
+      [class*="st-key-tile_nav"] button {transition:transform .18s,background .18s,border-color .18s}
+    }
+    @media(hover:hover) and (prefers-reduced-motion:no-preference){
+      [class*="st-key-tile_nav"] button:hover {transform:translateY(-3px)}
+    }
+    @media(max-width:520px){
+      .ao-road .stop {font-size:11px}
+      .ao-road .van {width:40px}
+      .ao-road {height:94px}
+      .ao-road .city {height:60px}
+    }
+    </style>
+    <div class="intro ao-hero">
+      <small>AGENTOPS &nbsp; / &nbsp; E-COMMERCE OPERATIONS</small>
+      <h1>Spot potential delivery delays <span style="color:#80baff">before orders are late.</span></h1>
+      <p>AgentOps helps delivery teams decide which shipments to check first.
+      It uses machine learning to estimate delay risk, compares past delivery
+      performance and turns the results into reports and email drafts.</p>
+      <div class="ao-road" role="img" aria-label="Illustration of a shipment passing a delay risk check between dispatch and delivery.">
+        <img alt="" class="city" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGNsYXNzPSJjaXR5IiB2aWV3Qm94PSIwIDAgODAwIDkwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBhcmlhLWhpZGRlbj0idHJ1ZSI+CiAgICAgICAgICA8cGF0aCBmaWxsPSIjMjU0OTcxIiBkPSJNMCA5MFY2NUg0NlY0NUg3NVY2OEgxMzJWMjhIMTcyVjlIMjA0VjY4SDI1MlY1NEgyODZWNzBIMzIwVjM5SDM0OVY2NUg0NjJWNTVINTEwVjMwSDU1MFY2MEg1NzNWMTZINjEwVjQ4SDYyOFYzNkg2NjlWNzJINzMwVjUwSDc3MFY2Nkg4MDBWOTBaIi8+CiAgICAgICAgICA8cGF0aCBmaWxsPSIjMTUzMzU1IiBkPSJNMCA5MFY1Nkw0MiAzNEw4NCA1NlY5MEgxMDdWNzBIMTUzVjUwSDE4MlY5MEgyMTVWNjVIMjY4VjkwSDQ4MFY3M0g1MzdWNTJINTc0VjkwSDY0NFY1N0g2OTBWOTBINzI1VjU1TDc2MiAyN0w4MDAgNTVWOTBaIi8+CiAgICAgICAgICA8cGF0aCBzdHJva2U9IiM1MDg0YjIiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWRhc2hhcnJheT0iNSA2IiBkPSJNMTgwIDIxaDE5TTE4MCAzMmgxOU0xNDAgNDBoMjRNNTgxIDI3aDIzTTU4MSAzOGgyM001MTggNDFoMjVNNTE5IDUyaDE2TTMyOSA1MGgxNE02NTAgNjhoMzNNMTMgNjNoNTVNNzQ2IDYyaDM1Ii8+CiAgICAgICAgPC9zdmc+">
+        <div class="lane"></div>
+        <div class="track">
+          <img alt="" class="van" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGNsYXNzPSJ2YW4iIHZpZXdCb3g9IjAgMCA1MCAzNCIgYXJpYS1oaWRkZW49InRydWUiPgogICAgICAgICAgICA8cmVjdCB4PSIxIiB5PSIyIiB3aWR0aD0iMjkiIGhlaWdodD0iMjQiIHJ4PSIzIiBmaWxsPSIjNjhhZGZmIi8+CiAgICAgICAgICAgIDxwYXRoIGQ9Ik0zMSA5SDQxTDQ5IDE5VjI3SDMxWiIgZmlsbD0iI2M0ZjZlZSIvPgogICAgICAgICAgICA8cGF0aCBmaWxsPSIjMjE0MDY4IiBkPSJNMzQgMTJINDBMNDUgMTlIMzRaIi8+CiAgICAgICAgICAgIDxwYXRoIGZpbGw9IiNmNWZiZmYiIGQ9Ik05IDEySDE4VjhMMjQgMTRMMTggMjBWMTZIOVoiLz4KICAgICAgICAgICAgPGcgZmlsbD0iIzExMjIzZCIgc3Ryb2tlPSIjYmNkY2ZhIiBzdHJva2Utd2lkdGg9IjIuMiI+CiAgICAgICAgICAgICAgPGNpcmNsZSBjeD0iMTEiIGN5PSIyNyIgcj0iNSIvPjxjaXJjbGUgY3g9IjM5IiBjeT0iMjciIHI9IjUiLz4KICAgICAgICAgICAgPC9nPgogICAgICAgICAgPC9zdmc+">
+        </div>
+        <span class="stop">Dispatch</span><span class="stop mid">Risk check</span><span class="stop end">Delivery</span>
+      </div>
+    </div>
+    """)
     st.write("")
-
-    col1, col2, col3, col4 = st.columns(4)
-
-    col1.metric(
-        "High-Risk Orders",
-        f"{high_risk:,}"
-    )
-
-    col2.metric(
-        "Medium-Risk Orders",
-        f"{medium_risk:,}"
-    )
-
-    col3.metric(
-        "Flagged Order Rate",
-        f"{flagged_rate:.2f}%"
-    )
-
-    col4.metric(
-        "Average Predicted Risk",
-        f"{average_risk:.2f}%"
-    )
-
+    left, right = st.columns(2)
+    left.button("Explore dashboard →", type="primary", width="stretch",
+                key="home_dashboard", on_click=navigate, args=("Overview",))
+    right.button("Try ML predictions →", width="stretch",
+                 key="home_predictions", on_click=navigate, args=("ML Predictions",))
+    st.caption("Interactive demo with synthetic orders. Predictions are estimates, and emails stay in preview.")
+    st.subheader("Why AgentOps?")
+    left, right = st.columns(2)
+    for col, label, detail, color in [
+        (left, "The business problem", "When hundreds of shipments are in transit, checking each one by hand takes time. A team may only learn about a delay when a customer calls.", "#fbbf24"),
+        (right, "The solution", "AgentOps ranks pending orders by estimated risk. A coordinator can open a flagged order, check its route and courier, and decide whether to follow up.", "#34d399")
+    ]:
+        col.markdown(f'<div class="story" style="border-top:3px solid {color}"><h3>{label}</h3><p>{detail}</p></div>', unsafe_allow_html=True)
+    st.write("")
+    st.markdown('<div class="objective"><b>Project objective</b> &nbsp; Give teams time to act on potential delays and reduce the work involved in preparing daily updates.</div>', unsafe_allow_html=True)
+    st.subheader("How it works")
+    steps = [
+        ("01", "Analyze", "Compare past delays across cities, couriers and weather conditions.", "#80baff"),
+        ("02", "Predict", "Estimate each pending order’s risk using factors such as distance, traffic and warehouse load.", "#b49aff"),
+        ("03", "Automate", "Generate a PDF and review a team email before approving or rejecting the draft.", "#34d399")
+    ]
+    for col, (num, name, detail, color) in zip(st.columns(3), steps):
+        col.markdown(f'<div class="story"><h3><span style="color:{color}">{num}</span> &nbsp;{name}</h3><p>{detail}</p></div>', unsafe_allow_html=True)
     st.divider()
+    st.subheader("Explore the platform")
+    st.caption("Select a card to open that part of the demo.")
+    items = [
+        ("Overview", "See order counts, delay rates and the five highest risk scores."),
+        ("Business Analytics", "Compare past delays by city, courier, weather or traffic."),
+        ("ML Predictions", "Check a pending order and see what the model recommends."),
+        ("AI Assistant", "Try preset questions answered by rules using the demo data."),
+        ("Reports", "Download a three-page PDF with trends and priority orders."),
+        ("Email Automation", "Review an email draft and simulate approval. No email is sent.")
+    ]
+    for i in range(0, len(items), 2):
+        for col, (name, description) in zip(st.columns(2), items[i:i+2]):
+            with col:
+                tile("nav" + name.replace(" ", ""), name, "Explore", description, name)
+    st.subheader("Behind the numbers")
+    a, b = st.columns(2)
+    with a:
+        tile("source", "Synthetic orders", f"{total_orders:,}",
+             "See the data source and sample records.", "Dataset")
+    with b:
+        tile("recall", "Test recall", f"{config['test_metrics']['recall']:.2%}",
+             "Share of actual delays detected in the test set. See model results.",
+             "ML Predictions", view="Model Performance")
 
+
+    st.subheader("Built with")
+    st.caption("Public demo")
+    st.markdown(" · ".join(f"`{name}`" for name in ["Python", "Streamlit", "Pandas", "Scikit-learn", "Plotly", "ReportLab"]))
+    st.caption("The full local project also uses")
+    st.markdown(" · ".join(f"`{name}`" for name in ["SQL", "FastAPI", "Gemini", "LangGraph", "Docker", "GitHub Actions"]))
+    with st.expander("About this demonstration"):
+        st.write(f"The dataset contains {total_delivered:,} completed deliveries and {total_pending:,} pending orders. All records are synthetic.")
+        st.write(f"The {config['model_name']} model uses {len(config['features'])} inputs. Orders with a score of {threshold:.0%} or higher are flagged for review. Actual outcomes for pending orders are unknown.")
+        st.write("The public assistant uses rule-based queries. The local version uses Gemini and LangGraph for tool selection and multi-step workflows. Email approval here is a simulation.")
+    st.link_button("View source code on GitHub ↗", "https://github.com/AKsHAY-528/AgentOps", width="stretch")
+
+
+def dataset_page():
+    st.title("About the dataset")
+    st.write(f"The demo reads {total_orders:,} synthetic e-commerce orders from "
+             f"cloud/assets/orders.csv. {total_delivered:,} have known outcomes and "
+             f"{total_pending:,} are waiting for delivery.")
+    st.write(f"The {config['model_name']} model uses {len(config['features'])} inputs, "
+             "including distance, traffic and weather. A flag means review is recommended.")
+    st.caption("A blank delay outcome means the delivery result is unknown.")
+    status = st.selectbox("Order status", ["All", "Delivered", "Pending"])
+    rows = df if status == "All" else df[df["order_status"] == status]
+    st.dataframe(rows, hide_index=True, width="stretch")
+
+
+def overview_page():
+    st.title("Operations overview")
+    st.caption("Select a card for the underlying data. Historical rates use delivered orders only.")
+    for col, args in zip(st.columns(3), [
+        ("total", "Total orders", f"{total_orders:,}", "Browse the synthetic dataset.", "Dataset"),
+        ("past", "Delivered", f"{total_delivered:,}", "Compare delivery outcomes.", "Business Analytics"),
+        ("late", "Delay rate", f"{delay_rate:.2f}%", f"{total_delayed:,} orders arrived late. View breakdown.", "Business Analytics")
+    ]):
+        with col:
+            tile(*args)
+    st.subheader("Pending deliveries")
+    for col, args in zip(st.columns(3), [
+        ("pending", "Pending", f"{total_pending:,}", "View all orders awaiting delivery.", "ML Predictions"),
+        ("flag", "Flagged", f"{flagged_rate:.2f}%", f"{flagged_orders:,} medium and high-risk orders.", "ML Predictions", "Flagged"),
+        ("avg", "Average risk", f"{average_risk:.2f}%", "Mean predicted risk. Compare individual scores.", "ML Predictions")
+    ]):
+        with col:
+            tile(*args)
+    risk_cards()
+    st.divider()
     left, right = st.columns(2)
 
     with left:
@@ -918,47 +1040,12 @@ def analytics_page():
 # ============================================================
 
 def predictions_page():
-
-    page_header(
-
-        "Machine Learning Predictions",
-
-        "Identify potential delivery delays using "
-        "the trained classification pipeline."
-
-    )
-
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric(
-        "High Risk",
-        high_risk
-    )
-
-    col2.metric(
-        "Medium Risk",
-        medium_risk
-    )
-
-    col3.metric(
-        "Low Risk",
-        low_risk
-    )
-
-    st.write("")
-
-    tab1, tab2, tab3 = st.tabs([
-
-        "Pending Orders",
-
-        "Individual Prediction",
-
-        "Model Performance"
-
-    ])
-
-    with tab1:
-
+    st.title("ML predictions")
+    st.caption("Select a risk group to see matching orders across all cities. "
+               "Percentages show estimated chances of delay.")
+    risk_cards()
+    view = st.radio("Explore predictions", VIEWS, horizontal=True, key="view")
+    if view == VIEWS[0]:
         cities = sorted(
 
             predictions["customer_city"]
@@ -974,7 +1061,7 @@ def predictions_page():
 
             "Customer City",
 
-            ["All"] + cities
+            ["All"] + cities, key="city"
 
         )
 
@@ -982,7 +1069,7 @@ def predictions_page():
 
             "Risk Level",
 
-            ["All", "High", "Medium", "Low"]
+            ["All", "High", "Medium", "Low", "Flagged"], key="risk"
 
         )
 
@@ -994,7 +1081,9 @@ def predictions_page():
                 filtered["customer_city"] == city
             ]
 
-        if risk != "All":
+        if risk == "Flagged":
+            filtered = filtered[filtered["predicted_delay"] == 1]
+        elif risk != "All":
 
             filtered = filtered[
                 filtered["risk_level"] == risk
@@ -1016,7 +1105,7 @@ def predictions_page():
 
         )
 
-    with tab2:
+    elif view == VIEWS[1]:
 
         order_id = st.selectbox(
 
@@ -1100,7 +1189,7 @@ def predictions_page():
 
             st.success(message)
 
-    with tab3:
+    elif view == VIEWS[2]:
 
         metrics = config["test_metrics"]
 
@@ -1990,6 +2079,8 @@ AI Business Operations Platform"""
 # ============================================================
 
 PAGES = {
+    "Home": home_page,
+    "Dataset": dataset_page,
 
     "Overview": overview_page,
 
@@ -2005,6 +2096,8 @@ PAGES = {
 
 }
 
+if page != "Home":
+    st.button("← Home", on_click=navigate, args=("Home",))
 PAGES[page]()
 
 
